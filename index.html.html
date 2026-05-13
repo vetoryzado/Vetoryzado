@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantumLab | Física Virtual Premium</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div id="intro-overlay">
+        <h1>QUANTUM<span>LAB</span></h1>
+        <p>Inicializando Engine de Simulação...</p>
+        <button id="btn-start" class="neon-btn">ENTRAR NO LABORATÓRIO</button>
+    </div>
+
+    <nav class="glass-panel sidebar">
+        <div class="logo">Q<span>LAB</span></div>
+        <ul class="nav-links">
+            <li><a href="#" class="active" data-sim="electrodynamics">Eletrodinâmica Micro</a></li>
+            <li><a href="#" data-sim="mechanics">Mecânica (Em breve)</a></li>
+            <li><a href="#" data-sim="kinematics">Cinemática (Em breve)</a></li>
+            <li><a href="#" data-sim="thermodynamics">Termodinâmica (Em breve)</a></li>
+            <li><a href="#" data-sim="optics">Óptica (Em breve)</a></li>
+        </ul>
+        <div class="engine-status">
+            <span>FPS: <span id="fps-counter">60</span></span>
+            <span>Engine: Ativa</span>
+        </div>
+    </nav>
+
+    <main class="sim-container">
+        <canvas id="sim-canvas"></canvas>
+
+        <div class="glass-panel hud-top-left">
+            <h2>Eletrodinâmica: Visão Microscópica</h2>
+            <div class="math-box">
+                <p>Lei de Ohm: <span>$V = R \cdot i$</span></p>
+                <p>Efeito Joule: <span>$P = V \cdot i$</span></p>
+            </div>
+            <div class="live-data">
+                <p>Tensão (V): <span id="data-v" class="neon-text-blue">12.0 V</span></p>
+                <p>Resistência (R): <span id="data-r" class="neon-text-purple">2.0 &Omega;</span></p>
+                <p>Corrente (i): <span id="data-i" class="neon-text-cyan">6.00 A</span></p>
+                <p>Potência (P): <span id="data-p">72.0 W</span></p>
+            </div>
+        </div>
+
+        <div class="glass-panel controls-right">
+            <h3>Parâmetros Físicos</h3>
+            
+            <div class="control-group">
+                <label for="slider-voltage">Diferença de Potencial</label>
+                <input type="range" id="slider-voltage" min="0" max="24" step="0.5" value="12">
+            </div>
+
+            <div class="control-group">
+                <label for="slider-resistance">Resistência da Rede</label>
+                <input type="range" id="slider-resistance" min="0.5" max="10" step="0.5" value="2">
+            </div>
+
+            <div class="control-group">
+                <label for="slider-temp">Agitação Térmica (Temp)</label>
+                <input type="range" id="slider-temp" min="0" max="1000" step="10" value="300">
+            </div>
+
+            <button id="btn-toggle-field" class="action-btn">Ocultar Campo Elétrico</button>
+        </div>
+
+        <div class="glass-panel didactic-bottom">
+            <div class="icon-info">i</div>
+            <p id="didactic-text">A bateria cria um <strong>campo elétrico</strong> no interior do fio. Este campo exerce uma força sobre os elétrons livres, criando uma <strong>velocidade de deriva</strong> orientada, que percebemos macroscopicamente como <strong>corrente elétrica</strong>.</p>
+        </div>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
