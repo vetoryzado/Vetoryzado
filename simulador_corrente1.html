@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Corrente Elétrica</title>
+    <style>
+        /* =========================================================
+           ESTILOS (CSS) - Tema Dark, Neon e Interface Futurista
+           ========================================================= */
+        :root {
+            --bg-color: #050510;
+            --panel-bg: rgba(10, 15, 30, 0.85);
+            --border-neon: #00f3ff;
+            --text-main: #e0f7fa;
+            --accent-pos: #ff2a6d; /* Rosa/Vermelho Neon para Positivo */
+            --accent-neg: #05d9e8; /* Ciano Neon para Negativo/Elétrons */
+            --accent-lamp: #ffea00;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            overflow: hidden;
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            background-image: 
+                radial-gradient(circle at 50% 50%, #0f172a 0%, #000000 100%),
+                linear-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Painel Lateral de Controles */
+        #ui-panel {
+            width: 320px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border-neon);
+            box-shadow: 5px 0 20px rgba(0, 243, 255, 0.2);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--border-neon);
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+            text-align: center;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            padding-bottom: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(255,255,255,0.02);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 243, 255, 0.1);
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: #8ab4f8;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #1f2937;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--border-neon);
+            box-shadow: 0 0 10px var(--border-neon);
+            cursor: pointer;
+        }
+
+        button {
+            background: transparent;
+            color: var(--border-neon);
+            border: 1px solid var(--border-neon);
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: var(--border-neon);
+            color: #000;
+            box-shadow: 0 0 15px var(--border-neon);
+        }
+
+        .info-display {
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: var(--accent-lamp);
+            text-shadow: 0 0 8px rgba(255, 234, 0, 0.5);
+            text-align: right;
+        }
+
+        /* Área do Canvas */
+        #simulation-area {
+            flex: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            /* O canvas será redimensionado pelo JS, mas mantemos ele centralizado */
+            cursor: pointer;
+            filter: drop-shadow(0 0 15px rgba(0, 243, 255, 0.1));
+        }
+
+        /* Modal Educacional */
+        #edu-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid var(--accent-pos);
+            box-shadow: 0 0 30px rgba(255, 42, 109, 0.4);
+            border-radius: 10px;
+            padding: 25px;
+            width: 400px;
+            max-width: 90%;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(15px);
+        }
+
+        #edu-modal.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: auto;
+        }
+
+        #edu-modal h2 {
+            color: var(--accent-pos);
+            margin-bottom: 10px;
+            font-size: 1.3rem;
+            border-bottom: 1px solid rgba(255, 42, 109, 0.3);
+            padding-bottom: 5px;
+        }
+
+        #edu-modal p {
+            font-size: 1rem;
+            line-height: 1.5;
+            color: #cbd5e1;
+            margin-bottom: 15px;
+        }
+
+        #edu-modal button {
+            width: 100%;
+            border-color: var(--accent-pos);
+            color: var(--accent-pos);
+        }
+        #edu-modal button:hover {
+            background: var(--accent-pos);
+            color: #fff;
+            box-shadow: 0 0 15px var(--accent-pos);
+        }
+
+        /* Legenda Flutuante */
+        #floating-legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-neon);
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+        .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .dot.conv { background: var(--accent-pos); box-shadow: 0 0 8px var(--accent-pos); }
+        .dot.elec { background: var(--accent-neg); box-shadow: 0 0 8px var(--accent-neg); }
+    </style>
+</head>
+<body>
+
+    <div id="ui-panel">
+        <h1>Simulador de Circuito</h1>
+        
+        <div class="control-group">
+            <label><span>Tensão (DDP):</span> <span id="val-voltage" class="info-display">12 V</span></label>
+            <input type="range" id="slider-voltage" min="0" max="24" step="1" value="12">
+            
+            <label style="margin-top: 10px;"><span>Velocidade da Simulação:</span> <span id="val-speed">1x</span></label>
+            <input type="range" id="slider-speed" min="0.1" max="3" step="0.1" value="1">
+        </div>
+
+        <div class="control-group">
+            <label><span>Corrente (I):</span> <span id="val-current" class="info-display" style="color: var(--accent-neg)">1.2 A</span></label>
+            <label><span>Potência (P):</span> <span id="val-power" class="info-display" style="color: var(--accent-pos)">14.4 W</span></label>
+            <p style="font-size: 0.75rem; color: #64748b; margin-top: 5px; text-align: center;">Considerando Resistência = 10Ω</p>
+        </div>
+
+        <div class="control-group">
+            <button id="btn-play">⏸ Pausar Simulação</button>
+            <button id="btn-polarity" style="border-color: #a855f7; color: #a855f7;">Inverter Polaridade</button>
+        </div>
+
+        <div class="control-group">
+            <p style="font-size: 0.85rem; color: #94a3b8; text-align: justify;">
+                <strong>Modo Educacional:</strong> Clique nos componentes do circuito (Bateria, Lâmpada ou Fio) no canvas para ler as explicações físicas.
+            </p>
+        </div>
+    </div>
+
+    <div id="simulation-area">
+        <canvas id="circuitCanvas"></canvas>
+        
+        <div id="floating-legend">
+            <div class="legend-item"><div class="dot conv"></div> Corrente Convencional (+ para -)</div>
+            <div class="legend-item"><div class="dot elec"></div> Fluxo de Elétrons (- para +)</div>
+        </div>
+
+        <div id="edu-modal">
+            <h2 id="modal-title">Título</h2>
+            <p id="modal-text">Texto explicativo aqui.</p>
+            <button onclick="closeModal()">Entendi</button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           LÓGICA PRINCIPAL (JAVASCRIPT) - Física, Canvas e Animação
+           ========================================================= */
+        
+        // Elementos do DOM
+        const canvas = document.getElementById('circuitCanvas');
+        const ctx = canvas.getContext('2d');
+        const modal = document.getElementById('edu-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalText = document.getElementById('modal-text');
+        
+        // Controles de UI
+        const sliderVolts = document.getElementById('slider-voltage');
+        const sliderSpeed = document.getElementById('slider-speed');
+        const btnPlay = document.getElementById('btn-play');
+        const btnPolarity = document.getElementById('btn-polarity');
+        
+        // Displays
+        const dispVolts = document.getElementById('val-voltage');
+        const dispCurrent = document.getElementById('val-current');
+        const dispPower = document.getElementById('val-power');
+        const dispSpeed = document.getElementById('val-speed');
+
+        // Estado da Simulação
+        let isPlaying = true;
+        let voltage = 12; // Volts
+        let speedMult = 1;
+        let polarity = 1; // 1 = normal (positivo à esquerda), -1 = invertido
+        const resistance = 10; // Ohms fixos
+        let time = 0; // Tempo contínuo da animação
+
+        // Geometria do Circuito (Path retangular arredondado)
+        const circuitRect = { x: 150, y: 150, w: 500, h: 300, r: 20 };
+        const pathLength = 2 * (circuitRect.w - 2*circuitRect.r) + 2 * (circuitRect.h - 2*circuitRect.r) + 2 * Math.PI * circuitRect.r;
+
+        // Partículas
+        const numParticles = 40; // Quantidade de cargas de cada tipo
+        
+        // Cores (CSS vars para JS)
+        const colorPos = '#ff2a6d'; // Convencional
+        const colorNeg = '#05d9e8'; // Elétrons
+        const colorLamp = '#ffea00';
+        const colorWire = '#1e293b';
+        const colorWireGlow = '#00f3ff';
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            // Define um tamanho fixo virtual para simplificar a matemática de clique
+            // e usa CSS para escalar se necessário, mas aqui usaremos resolução 1:1 real
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            
+            // Centraliza o circuito na tela desenhada
+            circuitRect.x = (canvas.width - circuitRect.w) / 2;
+            circuitRect.y = (canvas.height - circuitRect.h) / 2 + 30;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // MATEMÁTICA DO CAMINHO (Trilha do Fio)
+        // ==========================================
+        // Retorna a posição (x,y) e o ângulo para um valor t de 0 a 1 (porcentagem da volta completa)
+        function getPathPoint(t) {
+            // Garante que t fique entre 0 e 1, rodando em loop
+            t = t % 1.0;
+            if (t < 0) t += 1.0;
+
+            const { x, y, w, h, r } = circuitRect;
+            const topLen = w - 2*r;
+            const rightLen = h - 2*r;
+            const bottomLen = w - 2*r;
+            const leftLen = h - 2*r;
+            const arcLen = (Math.PI * r) / 2;
+            
+            const total = 2*topLen + 2*rightLen + 4*arcLen;
+            let dist = t * total;
+
+            // Segmento 1: Topo (da esquerda para direita)
+            if (dist <= topLen) {
+                return { px: x + r + dist, py: y, angle: 0 };
+            }
+            dist -= topLen;
+
+            // Curva Superior Direita
+            if (dist <= arcLen) {
+                const angle = -Math.PI/2 + (dist/arcLen) * (Math.PI/2);
+                return { px: x + w - r + r*Math.cos(angle), py: y + r + r*Math.sin(angle), angle: angle + Math.PI/2 };
+            }
+            dist -= arcLen;
+
+            // Segmento 2: Direita (de cima para baixo)
+            if (dist <= rightLen) {
+                return { px: x + w, py: y + r + dist, angle: Math.PI/2 };
+            }
+            dist -= rightLen;
+
+            // Curva Inferior Direita
+            if (dist <= arcLen) {
+                const angle = 0 + (dist/arcLen) * (Math.PI/2);
+                return { px: x + w - r + r*Math.cos(angle), py: y + h - r + r*Math.sin(angle), angle: angle + Math.PI/2 };
+            }
+            dist -= arcLen;
+
+            // Segmento 3: Fundo (da direita para esquerda)
+            if (dist <= bottomLen) {
+                return { px: x + w - r - dist, py: y + h, angle: Math.PI };
+            }
+            dist -= bottomLen;
+
+            // Curva Inferior Esquerda
+            if (dist <= arcLen) {
+                const angle = Math.PI/2 + (dist/arcLen) * (Math.PI/2);
+                return { px: x + r + r*Math.cos(angle), py: y + h - r + r*Math.sin(angle), angle: angle + Math.PI/2 };
+            }
+            dist -= arcLen;
+
+            // Segmento 4: Esquerda (de baixo para cima)
+            if (dist <= leftLen) {
+                return { px: x, py: y + h - r - dist, angle: -Math.PI/2 };
+            }
+            dist -= leftLen;
+
+            // Curva Superior Esquerda
+            const angle = Math.PI + (dist/arcLen) * (Math.PI/2);
+            return { px: x + r + r*Math.cos(angle), py: y + r + r*Math.sin(angle), angle: angle + Math.PI/2 };
+        }
+
+        // ==========================================
+        // FUNÇÕES DE DESENHO (RENDERIZAÇÃO)
+        // ==========================================
+        function drawCircuitWire() {
+            const { x, y, w, h, r } = circuitRect;
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.arcTo(x + w, y, x + w, y + r, r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+            ctx.lineTo(x + r, y + h);
+            ctx.arcTo(x, y + h, x, y + h - r, r);
+            ctx.lineTo(x, y + r);
+            ctx.arcTo(x, y, x + r, y, r);
+            
+            // Efeito Neon do fio dependendo da voltagem
+            if (voltage > 0) {
+                ctx.shadowBlur = 5 + (voltage/24)*15;
+                ctx.shadowColor = colorWireGlow;
+                ctx.strokeStyle = `rgba(0, 243, 255, ${0.2 + (voltage/24)*0.5})`;
+            } else {
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = colorWire;
+            }
+            ctx.lineWidth = 6;
+            ctx.stroke();
+            ctx.shadowBlur = 0; // Reset
+        }
+
+        function drawBattery() {
+            const { x, y, w, h } = circuitRect;
+            const batW = 80;
+            const batH = 40;
+            const batX = x + w/2 - batW/2;
+            const batY = y + h - batH/2; // Base do circuito
+
+            // Limpa o fundo do fio atrás da bateria
+            ctx.clearRect(batX - 5, batY - 5, batW + 10, batH + 10);
+
+            // Corpo da Bateria
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(batX, batY, batW, batH, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Símbolos + e - baseados na polaridade
+            ctx.font = "bold 20px monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            if (polarity === 1) {
+                // Positivo Direita, Negativo Esquerda (convencional flui anti-horário na base, portanto D p/ E)
+                // Na base, para fluir no sentido horário, + deve ser esquerda. Vamos padronizar:
+                // Polaridade 1: Sentido horário. (+) na Esquerda.
+                ctx.fillStyle = colorPos;
+                ctx.shadowBlur = 10; ctx.shadowColor = colorPos;
+                ctx.fillText("+", batX + 20, batY + batH/2);
+                
+                ctx.fillStyle = colorNeg;
+                ctx.shadowBlur = 10; ctx.shadowColor = colorNeg;
+                ctx.fillText("-", batX + batW - 20, batY + batH/2);
+            } else {
+                ctx.fillStyle = colorNeg;
+                ctx.shadowBlur = 10; ctx.shadowColor = colorNeg;
+                ctx.fillText("-", batX + 20, batY + batH/2);
+                
+                ctx.fillStyle = colorPos;
+                ctx.shadowBlur = 10; ctx.shadowColor = colorPos;
+                ctx.fillText("+", batX + batW - 20, batY + batH/2);
+            }
+            ctx.shadowBlur = 0;
+            
+            // Texto Voltagem
+            ctx.fillStyle = '#fff';
+            ctx.font = "12px sans-serif";
+            ctx.fillText(`${voltage}V`, batX + batW/2, batY + batH/2);
+        }
+
+        function drawLamp() {
+            const { x, y, w } = circuitRect;
+            const lampR = 25;
+            const lampX = x + w/2;
+            const lampY = y; // Topo do circuito
+
+            // Limpa fio
+            ctx.clearRect(lampX - lampR - 5, lampY - 10, lampR*2 + 10, 20);
+
+            // Base metálica
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(lampX - 10, lampY - 5, 20, 10);
+
+            // Bulbo da Lâmpada
+            ctx.beginPath();
+            ctx.arc(lampX, lampY - 20, lampR, 0, Math.PI * 2);
+            
+            // Brilho da lâmpada proporcional à potência (V^2 / R)
+            let brightness = 0;
+            if (voltage > 0) {
+                const maxPower = (24*24)/resistance;
+                const currentPower = (voltage*voltage)/resistance;
+                brightness = currentPower / maxPower;
+            }
+
+            if (brightness > 0) {
+                ctx.fillStyle = `rgba(255, 234, 0, ${0.1 + brightness*0.7})`;
+                ctx.shadowBlur = brightness * 40;
+                ctx.shadowColor = colorLamp;
+            } else {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.shadowBlur = 0;
+            }
+            
+            ctx.fill();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Filamento interno
+            ctx.beginPath();
+            ctx.moveTo(lampX - 5, lampY - 5);
+            ctx.lineTo(lampX - 10, lampY - 20);
+            ctx.lineTo(lampX + 10, lampY - 20);
+            ctx.lineTo(lampX + 5, lampY - 5);
+            ctx.strokeStyle = brightness > 0 ? '#fff' : '#64748b';
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = brightness > 0 ? 10 : 0;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawParticles() {
+            if (voltage === 0) return;
+
+            // A velocidade base depende da voltagem. 
+            // Corrente = V/R. Sentido: 1 (Horário) ou -1 (Anti-horário).
+            // Se polaridade = 1, convencional é Horário (+ na esq da base -> empurra para esq -> sobe esq -> topo dir).
+            // Opa, se (+) está na esquerda da base, o caminho retangular desenhado de baixo p/ cima na esquerda é:
+            // x, y+h -> sobe para x, y. Isso é sentido horário.
+            const direction = polarity; // 1 ou -1
+            const baseSpeed = (voltage / 24) * 0.005 * speedMult;
+
+            // Incrementa o tempo se não estiver pausado
+            if (isPlaying) {
+                time += baseSpeed * direction;
+            }
+
+            // Desenhando Corrente Convencional (Setinhas/Triângulos Positivos)
+            ctx.fillStyle = colorPos;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = colorPos;
+            
+            for (let i = 0; i < numParticles; i++) {
+                // Espaçamento uniforme
+                const t = (time + i / numParticles);
+                const pos = getPathPoint(t);
+                
+                ctx.save();
+                ctx.translate(pos.px, pos.py);
+                // Orienta a seta para a direção do movimento
+                ctx.rotate(pos.angle + (direction === -1 ? Math.PI : 0)); 
+                
+                // Desenha seta geométrica
+                ctx.beginPath();
+                ctx.moveTo(-6, -4);
+                ctx.lineTo(6, 0);
+                ctx.lineTo(-6, 4);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Desenhando Elétrons (Bolinhas Negativas no Sentido Oposto)
+            ctx.fillStyle = colorNeg;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = colorNeg;
+
+            for (let i = 0; i < numParticles; i++) {
+                // Sentido oposto -> subtraímos o tempo
+                const tElec = (-time + i / numParticles + 0.01); // Offset leve para não sobrepor
+                const pos = getPathPoint(tElec);
+                
+                // Para não desenhar as bolinhas EXATAMENTE em cima das setas,
+                // vamos afastar levemente os elétrons do centro do fio
+                const offsetX = Math.cos(pos.angle + Math.PI/2) * 8;
+                const offsetY = Math.sin(pos.angle + Math.PI/2) * 8;
+
+                ctx.beginPath();
+                ctx.arc(pos.px + offsetX, pos.py + offsetY, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.shadowBlur = 0; // Reset
+        }
+
+        // ==========================================
+        // LOOP PRINCIPAL (ANIMATION FRAME)
+        // ==========================================
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawCircuitWire();
+            drawBattery();
+            drawLamp();
+            drawParticles();
+
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // INTERATIVIDADE E EVENTOS
+        // ==========================================
+        
+        function updateCalculations() {
+            voltage = parseInt(sliderVolts.value);
+            speedMult = parseFloat(sliderSpeed.value);
+            
+            const current = voltage / resistance;
+            const power = voltage * current;
+
+            dispVolts.textContent = `${voltage} V`;
+            dispCurrent.textContent = `${current.toFixed(2)} A`;
+            dispPower.textContent = `${power.toFixed(1)} W`;
+            dispSpeed.textContent = `${speedMult.toFixed(1)}x`;
+        }
+
+        sliderVolts.addEventListener('input', updateCalculations);
+        sliderSpeed.addEventListener('input', updateCalculations);
+
+        btnPlay.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            btnPlay.textContent = isPlaying ? '⏸ Pausar Simulação' : '▶ Continuar Simulação';
+            btnPlay.style.borderColor = isPlaying ? var(--border-neon) : '#ef4444';
+            btnPlay.style.color = isPlaying ? var(--border-neon) : '#ef4444';
+        });
+
+        btnPolarity.addEventListener('click', () => {
+            polarity *= -1;
+            // Efeito visual na UI
+            btnPolarity.style.transform = "scale(0.95)";
+            setTimeout(() => btnPolarity.style.transform = "scale(1)", 150);
+        });
+
+        // Clique no Canvas (Modo Educacional / Hitboxes simples)
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            const { x, y, w, h } = circuitRect;
+
+            // Hitbox da Lâmpada (Topo central)
+            if (Math.hypot(clickX - (x + w/2), clickY - y) < 40) {
+                showModal("Lâmpada (Efeito Joule)", 
+                "Ao passar pelo filamento da lâmpada, os elétrons encontram grande resistência. Esse atrito transforma a energia elétrica em energia térmica (calor) e luminosa (luz). Quanto maior a Tensão (DDP), maior a Corrente e mais brilhante a luz!");
+                return;
+            }
+
+            // Hitbox da Bateria (Base central)
+            if (clickX > x + w/2 - 50 && clickX < x + w/2 + 50 && clickY > y + h - 30 && clickY < y + h + 30) {
+                showModal("Diferença de Potencial (DDP)", 
+                "A bateria atua como uma 'bomba' de energia. Ela cria uma <strong>Diferença de Potencial (DDP ou Tensão)</strong> que empurra as cargas elétricas ao longo do fio. Sem a DDP (0 Volts), os elétrons apenas se movem aleatoriamente, sem formar corrente.");
+                return;
+            }
+
+            // Se clicou no espaço geral do circuito, explica sobre a Corrente
+            showModal("Sentido Convencional vs Real", 
+                "Historicamente, cientistas achavam que cargas positivas se moviam, criando o <strong>Sentido Convencional</strong> (do Positivo + para o Negativo -). Hoje sabemos que quem se move são os <strong>Elétrons</strong> (cargas negativas), que são repelidos pelo polo negativo e atraídos pelo positivo (Sentido Real). Na simulação, as setas rosa mostram o convencional, e os pontos cianos mostram os elétrons.");
+        });
+
+        function showModal(title, text) {
+            modalTitle.innerHTML = title;
+            modalText.innerHTML = text;
+            modal.classList.add('active');
+        }
+
+        // Deixado no escopo global para uso no botão onlick do HTML
+        window.closeModal = function() {
+            modal.classList.remove('active');
+        }
+
+        // Fechar modal clicando fora
+        document.addEventListener('click', (e) => {
+            if (!modal.contains(e.target) && e.target !== canvas) {
+                closeModal();
+            }
+        });
+
+        // INICIALIZAÇÃO
+        resizeCanvas();
+        updateCalculations();
+        animate();
+
+    </script>
+</body>
+</html>

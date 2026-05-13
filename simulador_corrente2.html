@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorador 3D - Sólidos Geométricos</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        /* ==========================================
+           TEMA NEON FUTURISTA & GLASSMORPHISM
+           ========================================== */
+        :root {
+            --bg-dark: #030008;
+            --neon-blue: #00f3ff;
+            --neon-purple: #b026ff;
+            --glass-bg: rgba(15, 10, 30, 0.6);
+            --glass-border: rgba(0, 243, 255, 0.2);
+            --text-main: #e2e8f0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden; /* Remove rolagem */
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* ==========================================
+           TELA DE INTRODUÇÃO CINEMATOGRÁFICA
+           ========================================== */
+        #intro-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a0b2e 0%, var(--bg-dark) 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 1000; transition: opacity 2s ease, transform 2s ease;
+        }
+        #intro-screen h1 {
+            font-family: 'Orbitron', sans-serif; font-size: 3rem;
+            color: #fff; text-shadow: 0 0 20px var(--neon-blue), 0 0 40px var(--neon-purple);
+            margin-bottom: 20px; text-align: center; letter-spacing: 3px;
+        }
+        #btn-start {
+            padding: 15px 40px; font-size: 1.2rem; font-family: 'Orbitron', sans-serif;
+            background: transparent; color: var(--neon-blue);
+            border: 2px solid var(--neon-blue); border-radius: 30px; cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4); transition: all 0.3s;
+        }
+        #btn-start:hover {
+            background: var(--neon-blue); color: #000; box-shadow: 0 0 30px var(--neon-blue);
+        }
+
+        /* ==========================================
+           INTERFACE PRINCIPAL (UI)
+           ========================================== */
+        #ui-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; /* Deixa os cliques passarem para o 3D */
+            display: flex; justify-content: space-between; padding: 20px;
+            opacity: 0; transition: opacity 2s ease 1s;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg); backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border); border-radius: 15px;
+            padding: 20px; pointer-events: auto; /* Reativa cliques nos painéis */
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+            max-height: calc(100vh - 40px); overflow-y: auto;
+        }
+
+        /* PAINEL ESQUERDO: CONTROLES */
+        #sidebar { width: 300px; display: flex; flex-direction: column; gap: 15px; }
+        
+        h2 { font-family: 'Orbitron', sans-serif; font-size: 1.2rem; color: var(--neon-purple); text-shadow: 0 0 10px var(--neon-purple); text-align: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; margin-bottom: 10px; }
+
+        .control-group { display: flex; flex-direction: column; gap: 5px; }
+        .control-group label { font-size: 0.85rem; color: #94a3b8; }
+        
+        select, button {
+            width: 100%; padding: 10px; background: rgba(0,0,0,0.5);
+            color: var(--neon-blue); border: 1px solid var(--neon-blue);
+            border-radius: 5px; cursor: pointer; font-family: 'Orbitron', sans-serif;
+            transition: 0.3s;
+        }
+        select:hover, button:hover { background: rgba(0, 243, 255, 0.1); }
+        
+        .toggle-btn { margin-top: 5px; border-color: var(--neon-purple); color: var(--neon-purple); }
+        .toggle-btn.active { background: var(--neon-purple); color: #fff; box-shadow: 0 0 15px var(--neon-purple); }
+
+        /* PAINEL DIREITO: EDUCAÇÃO / MATEMÁTICA */
+        #info-panel { width: 350px; }
+        #solid-name { font-family: 'Orbitron', sans-serif; font-size: 1.8rem; color: var(--neon-blue); text-shadow: 0 0 15px var(--neon-blue); text-align: right; margin-bottom: 20px; }
+        
+        .math-data { background: rgba(0,0,0,0.4); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 3px solid var(--neon-blue); }
+        .math-data h3 { font-size: 1rem; color: #cbd5e1; margin-bottom: 10px; }
+        .stats { display: flex; justify-content: space-between; margin-bottom: 15px; font-family: 'Orbitron', sans-serif; font-size: 0.9rem; color: var(--neon-purple); }
+        
+        .formula-box { margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; text-align: center; }
+
+        /* CANVAS 3D */
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* Responsividade */
+        @media (max-width: 768px) {
+            #ui-container { flex-direction: column; overflow-y: auto; pointer-events: auto; background: rgba(0,0,0,0.5); }
+            #sidebar, #info-panel { width: 100%; max-height: none; margin-bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <h1>Explorador de Sólidos Geométricos 3D</h1>
+        <button id="btn-start">INICIAR EXPLORAÇÃO</button>
+    </div>
+
+    <div id="ui-container">
+        <aside class="glass-panel" id="sidebar">
+            <h2>Holograma Geométrico</h2>
+            
+            <div class="control-group">
+                <label>Selecionar Sólido:</label>
+                <select id="solid-selector">
+                    <option value="cube">Cubo (Hexaedro)</option>
+                    <option value="sphere">Esfera</option>
+                    <option value="pyramid">Pirâmide (Base Quadrada)</option>
+                    <option value="cylinder">Cilindro</option>
+                    <option value="cone">Cone</option>
+                    <option value="tetrahedron">Tetraedro</option>
+                    <option value="octahedron">Octaedro</option>
+                    <option value="dodecahedron">Dodecaedro</option>
+                    <option value="icosahedron">Icosaedro</option>
+                    <option value="torus">Toro (Torus)</option>
+                </select>
+            </div>
+
+            <div class="control-group" style="margin-top: 15px;">
+                <label>Visualização:</label>
+                <button class="toggle-btn" id="btn-wireframe">Modo Wireframe</button>
+                <button class="toggle-btn active" id="btn-rotate">Rotação Automática</button>
+                <button class="toggle-btn" id="btn-explode">Explodir Faces</button>
+            </div>
+            
+            <div class="control-group" style="margin-top: 15px;">
+                <p style="font-size: 0.8rem; color: #64748b; text-align: justify;">
+                    <strong>Dica:</strong> Use o mouse ou o toque para girar o sólido manualmente e o scroll para dar zoom.
+                </p>
+            </div>
+        </aside>
+
+        <aside class="glass-panel" id="info-panel">
+            <h2 id="solid-name">CUBO</h2>
+            
+            <div class="math-data">
+                <h3>Características Físicas</h3>
+                <div class="stats">
+                    <span id="stat-faces">Faces: 6</span>
+                    <span id="stat-vertices">Vértices: 8</span>
+                    <span id="stat-edges">Arestas: 12</span>
+                </div>
+                <p id="solid-desc" style="font-size: 0.85rem; color: #94a3b8; text-align: justify;">
+                    O cubo é um poliedro regular com seis faces quadradas congruentes. É um dos cinco Sólidos Platônicos.
+                </p>
+            </div>
+
+            <div class="math-data">
+                <h3>Fórmulas Matemáticas</h3>
+                <div class="formula-box">
+                    <span style="font-size: 0.8rem; color: #94a3b8;">Área Superficial (A)</span>
+                    <div id="formula-area">$$A = 6a^2$$</div>
+                </div>
+                <div class="formula-box">
+                    <span style="font-size: 0.8rem; color: #94a3b8;">Volume (V)</span>
+                    <div id="formula-volume">$$V = a^3$$</div>
+                </div>
+                <p style="font-size: 0.7rem; color: #64748b; text-align: center; margin-top: 5px;">*Onde 'a' é o comprimento da aresta.</p>
+            </div>
+        </aside>
+    </div>
+
+    <main id="canvas-container"></main>
+
+    <script>
+        /* ==========================================
+           MOTOR 3D (THREE.JS) E LÓGICA DA APLICAÇÃO
+           ========================================== */
+        
+        // Variáveis Globais
+        let scene, camera, renderer, controls;
+        let currentGroup = new THREE.Group(); // Grupo que segura o sólido atual, arestas e vértices
+        let currentSolidType = 'cube';
+        let particles;
+        
+        // Estados
+        let isAutoRotating = true;
+        let isExploded = false;
+
+        // Banco de Dados Geométrico e Didático
+        const solidData = {
+            cube: {
+                name: "Cubo (Hexaedro)", faces: 6, vertices: 8, edges: 12,
+                desc: "O cubo é um poliedro regular com seis faces quadradas congruentes. Pertence à classe dos prismas e é um dos cinco Sólidos Platônicos.",
+                fArea: "$$A = 6a^2$$", fVol: "$$V = a^3$$",
+                geometry: new THREE.BoxGeometry(10, 10, 10)
+            },
+            sphere: {
+                name: "Esfera", faces: 1, vertices: 0, edges: 0,
+                desc: "A esfera é um corpo redondo perfeitamente simétrico. Todos os pontos de sua superfície estão à mesma distância (raio) do centro.",
+                fArea: "$$A = 4\\pi r^2$$", fVol: "$$V = \\frac{4}{3}\\pi r^3$$",
+                geometry: new THREE.SphereGeometry(7, 64, 64)
+            },
+            pyramid: {
+                name: "Pirâmide Quadrada", faces: 5, vertices: 5, edges: 8,
+                desc: "Sólido com uma base poligonal (neste caso, quadrada) e faces triangulares que se encontram em um ponto comum chamado vértice (ou ápice).",
+                fArea: "$$A = A_{base} + A_{lateral}$$", fVol: "$$V = \\frac{1}{3} A_{base} h$$",
+                geometry: new THREE.CylinderGeometry(0, 7, 10, 4, 1) // Usando cilindro para fazer pirâmide
+            },
+            cylinder: {
+                name: "Cilindro", faces: 3, vertices: 0, edges: 2,
+                desc: "Corpo redondo alongado com duas bases circulares paralelas e congruentes. É formado pela rotação de um retângulo.",
+                fArea: "$$A = 2\\pi r(r + h)$$", fVol: "$$V = \\pi r^2 h$$",
+                geometry: new THREE.CylinderGeometry(6, 6, 12, 32)
+            },
+            cone: {
+                name: "Cone", faces: 2, vertices: 1, edges: 1,
+                desc: "Possui uma base circular e uma superfície lateral curva que afunila até um ponto (vértice). Formado pela rotação de um triângulo retângulo.",
+                fArea: "$$A = \\pi r(r + g)$$", fVol: "$$V = \\frac{1}{3}\\pi r^2 h$$",
+                geometry: new THREE.ConeGeometry(6, 12, 32)
+            },
+            tetrahedron: {
+                name: "Tetraedro", faces: 4, vertices: 4, edges: 6,
+                desc: "Uma pirâmide com base triangular. O tetraedro regular é composto por quatro triângulos equiláteros. É um Sólido Platônico.",
+                fArea: "$$A = a^2\\sqrt{3}$$", fVol: "$$V = \\frac{a^3\\sqrt{2}}{12}$$",
+                geometry: new THREE.TetrahedronGeometry(8)
+            },
+            octahedron: {
+                name: "Octaedro", faces: 8, vertices: 6, edges: 12,
+                desc: "Poliedro composto por oito faces triangulares equiláteras. Pode ser visto como duas pirâmides de base quadrada unidas. Sólido Platônico.",
+                fArea: "$$A = 2a^2\\sqrt{3}$$", fVol: "$$V = \\frac{a^3\\sqrt{2}}{3}$$",
+                geometry: new THREE.OctahedronGeometry(8)
+            },
+            dodecahedron: {
+                name: "Dodecaedro", faces: 12, vertices: 20, edges: 30,
+                desc: "Poliedro regular composto por 12 faces pentagonais regulares. É o quarto Sólido Platônico.",
+                fArea: "$$A = 3\\sqrt{25 + 10\\sqrt{5}} a^2$$", fVol: "$$V = \\frac{15 + 7\\sqrt{5}}{4} a^3$$",
+                geometry: new THREE.DodecahedronGeometry(7)
+            },
+            icosahedron: {
+                name: "Icosaedro", faces: 20, vertices: 12, edges: 30,
+                desc: "Poliedro regular composto por 20 faces triangulares equiláteras. É o quinto e mais complexo dos Sólidos Platônicos.",
+                fArea: "$$A = 5\\sqrt{3} a^2$$", fVol: "$$V = \\frac{5(3 + \\sqrt{5})}{12} a^3$$",
+                geometry: new THREE.IcosahedronGeometry(7)
+            },
+            torus: {
+                name: "Toro (Donut)", faces: 1, vertices: 0, edges: 0,
+                desc: "Uma superfície de revolução gerada pela rotação de um círculo em torno de um eixo coplanar com o círculo, mas que não o intersecta.",
+                fArea: "$$A = 4\\pi^2 R r$$", fVol: "$$V = 2\\pi^2 R r^2$$",
+                geometry: new THREE.TorusGeometry(6, 2.5, 32, 64)
+            }
+        };
+
+        // Materiais Físicos (Holográfico/Premium)
+        const solidMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0x00f3ff,
+            metalness: 0.1,
+            roughness: 0.2,
+            transmission: 0.8, // Vidro/Translucidez
+            thickness: 1.5,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.9
+        });
+
+        const wireframeMaterial = new THREE.MeshBasicMaterial({
+            color: 0xb026ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.8
+        });
+
+        // Inicialização
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // CENA E CÂMERA
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x030008, 0.015); // Efeito de profundidade
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 80); // Câmera começa distante para a intro cinematográfica
+
+            // RENDERIZADOR
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            // Configurações avançadas de sombra e luz
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // CONTROLES (Orbit)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 15;
+            controls.maxDistance = 60;
+
+            // ILUMINAÇÃO CINEMATOGRÁFICA
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            const neonBlueLight = new THREE.PointLight(0x00f3ff, 2, 100);
+            neonBlueLight.position.set(20, 20, 20);
+            scene.add(neonBlueLight);
+
+            const neonPurpleLight = new THREE.PointLight(0xb026ff, 2, 100);
+            neonPurpleLight.position.set(-20, -20, 20);
+            scene.add(neonPurpleLight);
+            
+            const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            fillLight.position.set(0, 0, 30);
+            scene.add(fillLight);
+
+            // Adicionar Sistema de Partículas de Fundo
+            createParticles();
+
+            // Adicionar Sólido Inicial à Cena
+            scene.add(currentGroup);
+            loadSolid('cube');
+
+            // Eventos
+            window.addEventListener('resize', onWindowResize);
+            setupUIEvents();
+
+            // Iniciar Loop
+            animate();
+        }
+
+        // Criar Fundo Estelar/Partículas
+        function createParticles() {
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 2000;
+            const posArray = new Float32Array(particlesCount * 3);
+
+            for(let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 150; // Espalha as partículas em um cubo de 150
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.15,
+                color: 0x00f3ff,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+
+            particles = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particles);
+        }
+
+        // Lógica para Trocar Sólido
+        function loadSolid(type) {
+            // Limpa o grupo atual
+            while(currentGroup.children.length > 0){ 
+                currentGroup.remove(currentGroup.children[0]); 
+            }
+
+            const data = solidData[type];
+            let geometry = data.geometry;
+
+            // Mesh Principal
+            const mesh = new THREE.Mesh(geometry, solidMaterial);
+            mesh.name = "mainMesh";
+            
+            // Arestas Brilhantes (Edges)
+            const edgesGeo = new THREE.EdgesGeometry(geometry);
+            const edgesMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2, transparent: true, opacity: 0.5 });
+            const edges = new THREE.LineSegments(edgesGeo, edgesMat);
+            
+            currentGroup.add(mesh);
+            currentGroup.add(edges);
+
+            // Atualiza Dados na UI Educacional
+            document.getElementById('solid-name').innerText = data.name.toUpperCase();
+            document.getElementById('stat-faces').innerText = `Faces: ${data.faces === 1 ? 'Curva' : data.faces}`;
+            document.getElementById('stat-vertices').innerText = `Vértices: ${data.vertices}`;
+            document.getElementById('stat-edges').innerText = `Arestas: ${data.edges}`;
+            document.getElementById('solid-desc').innerText = data.desc;
+            
+            // Atualiza MathJax (Equações LaTeX)
+            document.getElementById('formula-area').innerHTML = data.fArea;
+            document.getElementById('formula-volume').innerHTML = data.fVol;
+            MathJax.typesetPromise(); // Renderiza o LaTeX em tempo real
+
+            // Resetar estado de explosão ao trocar
+            isExploded = false;
+            document.getElementById('btn-explode').classList.remove('active');
+            document.getElementById('btn-explode').innerText = "Explodir Faces";
+        }
+
+        // Lógica de Eventos da Interface
+        function setupUIEvents() {
+            // Iniciar Explorador (Cinematic Intro)
+            document.getElementById('btn-start').addEventListener('click', () => {
+                document.getElementById('intro-screen').style.opacity = '0';
+                document.getElementById('intro-screen').style.transform = 'scale(1.5)';
+                setTimeout(() => {
+                    document.getElementById('intro-screen').style.display = 'none';
+                    document.getElementById('ui-container').style.opacity = '1';
+                }, 2000);
+
+                // Anima câmera para perto suavemente
+                const zoomInterval = setInterval(() => {
+                    camera.position.z -= 1;
+                    if(camera.position.z <= 30) clearInterval(zoomInterval);
+                }, 30);
+            });
+
+            // Seletor de Sólidos
+            document.getElementById('solid-selector').addEventListener('change', (e) => {
+                loadSolid(e.target.value);
+            });
+
+            // Botão Modo Wireframe
+            document.getElementById('btn-wireframe').addEventListener('click', function() {
+                this.classList.toggle('active');
+                const mesh = currentGroup.getObjectByName("mainMesh");
+                if (this.classList.contains('active')) {
+                    mesh.material = wireframeMaterial;
+                } else {
+                    mesh.material = solidMaterial;
+                }
+            });
+
+            // Botão Rotação Automática
+            document.getElementById('btn-rotate').addEventListener('click', function() {
+                this.classList.toggle('active');
+                isAutoRotating = !isAutoRotating;
+            });
+
+            // Botão Explodir Faces (Simulação via escala do grupo e opacidade)
+            // Fazer um explodir perfeito requer buffer geometry manipulation, 
+            // no MVP usaremos um efeito visual de wireframe gigante para simular expansão
+            document.getElementById('btn-explode').addEventListener('click', function() {
+                this.classList.toggle('active');
+                isExploded = !isExploded;
+                const mesh = currentGroup.getObjectByName("mainMesh");
+                
+                if (isExploded) {
+                    this.innerText = "Reconstruir";
+                    // Efeito simples de explosão visual
+                    mesh.material = wireframeMaterial;
+                    currentGroup.scale.set(1.5, 1.5, 1.5);
+                } else {
+                    this.innerText = "Explodir Faces";
+                    mesh.material = document.getElementById('btn-wireframe').classList.contains('active') ? wireframeMaterial : solidMaterial;
+                    currentGroup.scale.set(1, 1, 1);
+                }
+            });
+        }
+
+        // Redimensionamento de Tela
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Loop de Animação
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotação do sólido
+            if (isAutoRotating) {
+                currentGroup.rotation.y += 0.005;
+                currentGroup.rotation.x += 0.002;
+            }
+
+            // Movimento suave das partículas
+            if (particles) {
+                particles.rotation.y += 0.0005;
+                particles.rotation.x += 0.0002;
+            }
+
+            controls.update(); // Necessário para o damping funcionar
+            renderer.render(scene, camera);
+        }
+
+        // Dar boot na aplicação
+        window.onload = init;
+
+    </script>
+</body>
+</html>
